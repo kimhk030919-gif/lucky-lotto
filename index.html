@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>행운로또 · 원터치 행운 번호</title>
+<meta name="description" content="버튼 한 번으로 로또 번호 6개를 자동으로 뽑아 주는 행운로또. 황금 행운공과 네잎클로버 효과!">
+<style>
+  :root { --gold:#ffd23f; --gold2:#e0a800; --deep:#5a3b00; --g1:#1f7a4a; --g2:#0b3d2a; --g3:#052016; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; }
+  body { min-height:100vh; color:#fffbe6; font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+    background:radial-gradient(circle at 50% -10%, var(--g1), var(--g2) 55%, var(--g3)) fixed; padding:18px 14px 40px; overflow-x:hidden; }
+  #fx { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:5; }
+  main { position:relative; z-index:2; max-width:420px; margin:0 auto; text-align:center; }
+  header img { width:56px; height:56px; filter:drop-shadow(0 0 10px rgba(155,232,107,.8)); animation:sway 4s ease-in-out infinite; }
+  @keyframes sway { 0%,100%{transform:rotate(-8deg)} 50%{transform:rotate(8deg)} }
+  h1 { margin:2px 0 0; font-size:2rem; letter-spacing:2px; color:var(--gold); text-shadow:0 2px 0 #7a5200, 0 0 22px rgba(255,210,63,.55); }
+  header p { margin:4px 0 8px; color:#cfeccf; font-size:.9rem; }
+  canvas#drum { width:100%; max-width:340px; aspect-ratio:340/420; display:block; margin:0 auto; }
+  #slots { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; max-width:340px; margin:6px auto 10px; padding:10px; border-radius:20px; background:rgba(0,0,0,.25); border:2px solid rgba(255,210,63,.35); }
+  .slot { aspect-ratio:1; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:1.05rem;
+    border:2px dashed rgba(255,255,255,.3); color:transparent; }
+  .slot.on { color:var(--deep); border:2px solid #fff3b0; animation:pop .5s cubic-bezier(.2,1.6,.4,1);
+    background:radial-gradient(circle at 32% 30%, #fffbd0, var(--gold) 45%, var(--gold2) 100%); box-shadow:0 3px 8px rgba(0,0,0,.4); }
+  @keyframes pop { 0%{transform:scale(.2) translateY(-30px);opacity:0} 100%{transform:scale(1);opacity:1} }
+  #slots.win .slot.on { animation:glow 1.2s ease-in-out 3; }
+  @keyframes glow { 0%,100%{box-shadow:0 3px 8px rgba(0,0,0,.4)} 50%{box-shadow:0 0 22px 8px rgba(255,236,120,.95)} }
+  #msg { min-height:1.6em; margin:4px 0 12px; font-weight:700; color:#fff3b0; }
+  button { font:inherit; cursor:pointer; border:0; }
+  #go { width:100%; max-width:340px; padding:18px 10px; font-size:1.35rem; font-weight:900; color:var(--deep); border-radius:18px;
+    background:linear-gradient(180deg,#fff0a0,var(--gold) 45%,var(--gold2)); box-shadow:0 6px 0 #8a5d00, 0 10px 24px rgba(0,0,0,.4); animation:throb 1.8s ease-in-out infinite; }
+  #go:active { transform:translateY(5px); box-shadow:0 1px 0 #8a5d00; }
+  #go:disabled { animation:none; filter:grayscale(.5) brightness(.8); }
+  @keyframes throb { 0%,100%{transform:scale(1)} 50%{transform:scale(1.03)} }
+  .ghost { margin-top:12px; padding:10px 20px; border-radius:999px; color:#fffbe6; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.3); font-size:.95rem; }
+  .ghost:disabled { opacity:.4; }
+  .card { margin:22px auto 0; max-width:340px; padding:14px; border-radius:18px; background:rgba(0,0,0,.25); text-align:left; }
+  .card h2 { margin:0 0 10px; font-size:.95rem; color:var(--gold); }
+  .row { display:flex; align-items:center; gap:6px; margin:6px 0; flex-wrap:wrap; }
+  .mb { width:28px; height:28px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:.78rem; font-weight:800; color:var(--deep);
+    background:radial-gradient(circle at 32% 30%, #fffbd0, var(--gold) 50%, var(--gold2)); }
+  .row small { color:#b8d9b8; margin-left:auto; font-size:.72rem; }
+  .row em { font-style:normal; font-size:.75rem; color:#b8d9b8; margin-left:2px; }
+  .muted { color:#9cc59c; font-size:.85rem; }
+  footer { margin-top:22px; color:#8fb88f; font-size:.75rem; }
+  @media (prefers-reduced-motion: reduce) { header img, #go { animation:none; } }
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<main>
+  <header>
+    <img id="logo" alt="네잎클로버">
+    <h1>행운로또</h1>
+    <p>버튼 한 번으로 받는 오늘의 행운 번호 6개</p>
+  </header>
+
+  <canvas id="drum" width="340" height="420" aria-label="황금 행운공 추첨기"></canvas>
+
+  <div id="slots" aria-live="polite">
+    <div class="slot"></div><div class="slot"></div><div class="slot"></div>
+    <div class="slot"></div><div class="slot"></div><div class="slot"></div>
+  </div>
+  <div id="msg">버튼을 눌러 행운을 뽑아 보세요</div>
+  <button id="go">🍀 행운 번호 뽑기</button><br>
+  <button id="copy" class="ghost" disabled>번호 복사하기</button>
+
+  <section class="card">
+    <h2>🔥 전체 유저가 많이 뽑은 번호 TOP 6</h2>
+    <div id="hot" class="muted">불러오는 중…</div>
+  </section>
+  <section class="card">
+    <h2>📒 내 행운 기록</h2>
+    <div id="hist" class="muted">아직 뽑은 번호가 없어요</div>
+  </section>
+  <footer>재미로 즐기는 무작위 번호예요. 당첨을 보장하거나 예측하지 않아요.</footer>
+</main>
+
+<script>
+/* ── Supabase 설정 (publishable 키는 브라우저에 공개돼도 안전한 키예요) ── */
+const SUPABASE_URL = "https://afaljbzfgglhzbrznczl.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_tXWrKJq8vIYBHX4cgJt7vg_lr5fJMn3";
+
+const $ = id => document.getElementById(id);
+const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const sleep = ms => new Promise(r => setTimeout(r, RM ? ms / 3 : ms));
+
+/* ── 난수: 편향 없는 암호학적 난수 ── */
+function rnd(max) {
+  const a = new Uint32Array(1), lim = Math.floor(0xFFFFFFFF / max) * max;
+  do { crypto.getRandomValues(a); } while (a[0] >= lim);
+  return a[0] % max;
+}
+function pickSix() {
+  const pool = Array.from({length:45}, (_, i) => i + 1), out = [];
+  for (let i = 0; i < 6; i++) out.push(pool.splice(rnd(pool.length), 1)[0]);
+  return out;
+}
+
+/* ── 네잎클로버 스프라이트 ── */
+function cloverSprite() {
+  const c = document.createElement("canvas"); c.width = c.height = 96;
+  const x = c.getContext("2d"); x.translate(48, 48);
+  const g = x.createRadialGradient(0, -10, 2, 0, -10, 40);
+  g.addColorStop(0, "#a8f074"); g.addColorStop(1, "#1f9d4d");
+  x.fillStyle = g; x.lineWidth = 2.2; x.lineJoin = "round";
+  for (let k = 0; k < 4; k++) {
+    x.save(); x.rotate(k * Math.PI / 2);
+    x.strokeStyle = "#0e6b33";
+    x.beginPath(); x.moveTo(0,-3);
+    x.bezierCurveTo(-22,-8,-26,-38,-11,-42); x.bezierCurveTo(-5,-44,0,-38,0,-33);
+    x.bezierCurveTo(0,-38,5,-44,11,-42); x.bezierCurveTo(26,-38,22,-8,0,-3);
+    x.closePath(); x.fill(); x.stroke();
+    x.strokeStyle = "rgba(255,255,255,.4)"; x.beginPath(); x.moveTo(0,-9); x.lineTo(0,-30); x.stroke();
+    x.restore();
+  }
+  x.strokeStyle = "#0e6b33"; x.lineWidth = 4; x.lineCap = "round";
+  x.beginPath(); x.moveTo(0,4); x.quadraticCurveTo(8,24,22,34); x.stroke();
+  return c;
+}
+const CLOVER = cloverSprite();
+$("logo").src = CLOVER.toDataURL();
+const ic = document.createElement("link"); ic.rel = "icon"; ic.href = CLOVER.toDataURL(); document.head.appendChild(ic);
+
+/* ── 전체 화면 효과: 클로버 · 반짝이 ── */
+const fx = $("fx"), fc = fx.getContext("2d");
+let FW = 0, FH = 0;
+function fit() { const d = Math.min(devicePixelRatio || 1, 2); FW = innerWidth; FH = innerHeight;
+  fx.width = FW * d; fx.height = FH * d; fc.setTransform(d, 0, 0, d, 0, 0); }
+addEventListener("resize", fit); fit();
+const parts = [];
+const R = (a, b) => a + Math.random() * (b - a);
+function addClover(burst) {
+  parts.push({ k:"c", x:R(0, FW), y: burst ? R(-120, -10) : -40, vx:R(-.4,.4), vy: burst ? R(1.8,4.2) : R(.4,.9),
+    rot:R(0,6.28), vr:R(-.04,.04), s: burst ? R(22,46) : R(16,28), a: burst ? 1 : .35, sw:R(0,6.28), amb:!burst });
+}
+function sparkle(x, y, n) {
+  for (let i = 0; i < n; i++) { const a = R(0, 6.28), v = R(1, 6);
+    parts.push({ k:"s", x, y, vx:Math.cos(a)*v, vy:Math.sin(a)*v - 2, s:R(4,11), life:R(40,80), age:0, rot:R(0,3) }); }
+}
+function star(x, y, s, rot) {
+  fc.save(); fc.translate(x, y); fc.rotate(rot); fc.beginPath();
+  for (let i = 0; i < 4; i++) { fc.rotate(Math.PI / 2); fc.moveTo(0, -s); fc.quadraticCurveTo(0, 0, s, 0); fc.quadraticCurveTo(0, 0, 0, s); }
+  fc.fill(); fc.restore();
+}
+function fxLoop() {
+  fc.clearRect(0, 0, FW, FH);
+  if (parts.filter(p => p.amb).length < (RM ? 0 : 9) && Math.random() < .04) addClover(false);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i];
+    if (p.k === "c") {
+      p.sw += .03; p.x += p.vx + Math.sin(p.sw) * .6; p.y += p.vy; p.rot += p.vr;
+      fc.save(); fc.globalAlpha = p.a; fc.translate(p.x, p.y); fc.rotate(p.rot); fc.drawImage(CLOVER, -p.s / 2, -p.s / 2, p.s, p.s); fc.restore();
+      if (p.y > FH + 60) parts.splice(i, 1);
+    } else {
+      p.age++; p.x += p.vx; p.y += p.vy; p.vy += .12; p.vx *= .985; p.rot += .08;
+      const al = 1 - p.age / p.life; if (al <= 0) { parts.splice(i, 1); continue; }
+      fc.fillStyle = `rgba(255,${200 + (p.age % 55)},80,${al})`; star(p.x, p.y, p.s * (0.5 + al / 2), p.rot);
+    }
+  }
+  requestAnimationFrame(fxLoop);
+}
+fxLoop();
+
+/* ── 황금 행운공 추첨기 ── */
+const dc = $("drum"), dx = dc.getContext("2d"), W = 340, H = 420;
+{ const d = Math.min(devicePixelRatio || 1, 2); dc.width = W * d; dc.height = H * d; dx.scale(d, d); }
+const CX = 170, CY = 150, DR = 132, BR = 15;
+const nums45 = Array.from({length:45}, (_, i) => i + 1).sort(() => Math.random() - .5);
+const balls = Array.from({length:26}, (_, i) => ({
+  x:CX + R(-60, 60), y:CY + R(30, 90), vx:R(-1.5, 1.5), vy:0, n:nums45[i] }));
+let shake = .15, shakeTarget = .15, fly = null;
+
+function rr(x, y, w, h, r) { dx.beginPath(); dx.moveTo(x + r, y); dx.arcTo(x + w, y, x + w, y + h, r); dx.arcTo(x + w, y + h, x, y + h, r);
+  dx.arcTo(x, y + h, x, y, r); dx.arcTo(x, y, x + w, y, r); dx.closePath(); }
+function goldBall(x, y, r, n) {
+  const g = dx.createRadialGradient(x - r * .35, y - r * .4, r * .1, x, y, r);
+  g.addColorStop(0, "#fffbd0"); g.addColorStop(.45, "#ffd23f"); g.addColorStop(1, "#b97f00");
+  dx.save(); dx.shadowColor = "rgba(0,0,0,.35)"; dx.shadowBlur = 6; dx.shadowOffsetY = 2;
+  dx.fillStyle = g; dx.beginPath(); dx.arc(x, y, r, 0, 6.283); dx.fill(); dx.restore();
+  dx.fillStyle = "rgba(255,255,255,.85)"; dx.beginPath(); dx.arc(x, y, r * .55, 0, 6.283); dx.fill();
+  dx.fillStyle = "#5a3b00"; dx.font = `800 ${r * .8}px system-ui,"Malgun Gothic",sans-serif`;
+  dx.textAlign = "center"; dx.textBaseline = "middle"; dx.fillText(n, x, y + 1);
+}
+function physics() {
+  shake += (shakeTarget - shake) * .06;
+  for (const b of balls) {
+    b.vy += .18;
+    if (shake > .2) { b.vx += R(-1, 1) * shake * 2.4; b.vy -= Math.random() * shake * 1.1; }
+    const sp = Math.hypot(b.vx, b.vy); if (sp > 9) { b.vx *= 9 / sp; b.vy *= 9 / sp; }
+    b.vx *= .996; b.x += b.vx; b.y += b.vy;
+    const ex = b.x - CX, ey = b.y - CY, d = Math.hypot(ex, ey), lim = DR - BR - 3;
+    if (d > lim) { const nx = ex / d, ny = ey / d; b.x = CX + nx * lim; b.y = CY + ny * lim;
+      const dot = b.vx * nx + b.vy * ny; b.vx -= 1.7 * dot * nx; b.vy -= 1.7 * dot * ny; b.vx *= .98; b.vy *= .98; }
+  }
+  for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+    const a = balls[i], b = balls[j], ex = b.x - a.x, ey = b.y - a.y, d = Math.hypot(ex, ey);
+    if (d < BR * 2 && d > .01) { const nx = ex / d, ny = ey / d, ov = (BR * 2 - d) / 2;
+      a.x -= nx * ov; a.y -= ny * ov; b.x += nx * ov; b.y += ny * ov;
+      const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+      if (rv < 0) { const im = -rv * .9; a.vx -= im * nx; a.vy -= im * ny; b.vx += im * nx; b.vy += im * ny; } }
+  }
+}
+function drawMachine() {
+  dx.clearRect(0, 0, W, H);
+  // 받침대
+  const pg = dx.createLinearGradient(0, 265, 0, 345); pg.addColorStop(0, "#ffe27a"); pg.addColorStop(1, "#a87100");
+  dx.fillStyle = pg; rr(52, 268, 236, 76, 20); dx.fill();
+  dx.fillStyle = "rgba(255,255,255,.35)"; rr(62, 274, 216, 8, 4); dx.fill();
+  dx.fillStyle = "#2b1a00"; rr(146, 300, 48, 30, 10); dx.fill();
+  // 트레이
+  dx.fillStyle = "rgba(0,0,0,.35)"; rr(46, 366, 248, 44, 16); dx.fill();
+  dx.strokeStyle = "rgba(255,210,63,.6)"; dx.lineWidth = 2; dx.stroke();
+  // 유리 구
+  dx.save(); dx.beginPath(); dx.arc(CX, CY, DR, 0, 6.283); dx.clip();
+  const gg = dx.createRadialGradient(CX, CY - 30, 20, CX, CY, DR); gg.addColorStop(0, "rgba(255,255,255,.10)"); gg.addColorStop(1, "rgba(180,255,200,.22)");
+  dx.fillStyle = gg; dx.fillRect(0, 0, W, H);
+  [...balls].sort((a, b) => a.y - b.y).forEach(b => goldBall(b.x, b.y, BR, b.n));
+  dx.restore();
+  dx.strokeStyle = "#ffd23f"; dx.lineWidth = 7; dx.beginPath(); dx.arc(CX, CY, DR, 0, 6.283); dx.stroke();
+  dx.strokeStyle = "rgba(255,255,255,.55)"; dx.lineWidth = 5; dx.lineCap = "round";
+  dx.beginPath(); dx.arc(CX, CY, DR - 14, 3.6, 4.5); dx.stroke();
+  // 나오는 공
+  if (fly) {
+    const t = Math.min(1, (performance.now() - fly.t0) / (RM ? 250 : 700)), e = t * t;
+    const y = 268 + (388 - 268) * e, r = 12 + 10 * e;
+    goldBall(CX, y, r, fly.n);
+    if (t >= 1) { const done = fly.done; fly = null; done(); }
+  }
+}
+(function loop() { physics(); drawMachine(); requestAnimationFrame(loop); })();
+const eject = n => new Promise(res => { fly = { n, t0:performance.now(), done:res }; });
+
+/* ── 번호칸 · 기록 ── */
+const slots = [...document.querySelectorAll(".slot")];
+function setSlot(i, n) { const s = slots[i]; s.classList.remove("on"); void s.offsetWidth; s.textContent = n; s.classList.add("on"); }
+function clearSlots() { slots.forEach(s => { s.className = "slot"; s.textContent = ""; }); $("slots").classList.remove("win"); }
+const mini = n => `<span class="mb">${n}</span>`;
+let hist = [];
+try { hist = JSON.parse(localStorage.getItem("lucky-lotto.v1") || "[]"); } catch (e) {}
+const saveHist = () => { try { localStorage.setItem("lucky-lotto.v1", JSON.stringify(hist)); } catch (e) {} };
+function renderHist() {
+  if (!hist.length) return;
+  const z = v => String(v).padStart(2, "0");
+  $("hist").className = "";
+  $("hist").innerHTML = hist.slice(0, 8).map(h => { const d = new Date(h.t);
+    return `<div class="row">${h.n.map(mini).join("")}<small>${d.getMonth() + 1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}</small></div>`; }).join("");
+}
+
+/* ── Supabase 기록 · 통계 ── */
+const hasDB = SUPABASE_URL && SUPABASE_ANON_KEY;
+const HDR = { apikey:SUPABASE_ANON_KEY, "Content-Type":"application/json" };
+function loadHot() {
+  if (!hasDB) { $("hot").textContent = "통계 서버를 연결하면 인기 번호가 보여요"; return Promise.resolve(); }
+  return fetch(SUPABASE_URL + "/rest/v1/rpc/lotto_stats", { method:"POST", headers:HDR, body:"{}" })
+    .then(r => r.json()).then(rows => {
+      if (!Array.isArray(rows) || !rows.length) { $("hot").textContent = "아직 기록이 없어요. 첫 번째 주인공이 되어 보세요!"; return; }
+      const total = Math.round(rows.reduce((s, r) => s + +r.cnt, 0) / 6);
+      $("hot").className = "";
+      $("hot").innerHTML = `<div class="row">${rows.slice(0, 6).map(r => `${mini(r.num)}<em>${r.cnt}회</em>`).join("")}</div><div class="muted">총 ${total}번 뽑혔어요</div>`;
+    }).catch(() => { $("hot").textContent = "통계를 불러오지 못했어요"; });
+}
+function record(nums) {
+  if (!hasDB) return;
+  fetch(SUPABASE_URL + "/rest/v1/lotto_draws", { method:"POST", headers:{ ...HDR, Prefer:"return=minimal" }, body:JSON.stringify({ numbers:nums }) })
+    .then(loadHot).catch(() => {});
+}
+
+/* ── 뽑기 시퀀스 ── */
+let busy = false, last = [];
+async function draw() {
+  if (busy) return; busy = true;
+  $("go").disabled = true; $("copy").disabled = true; $("go").textContent = "🍀 뽑는 중…";
+  clearSlots(); $("msg").textContent = "행운을 섞는 중…";
+  const nums = pickSix();
+  shakeTarget = 1; await sleep(1300);
+  for (let i = 0; i < 6; i++) {
+    await eject(nums[i]); setSlot(i, nums[i]); sparkle(innerWidth / 2, innerHeight * .55, 8); await sleep(200);
+    if (navigator.vibrate) navigator.vibrate(15);
+  }
+  shakeTarget = .15; await sleep(400);
+  last = [...nums].sort((a, b) => a - b);
+  last.forEach((n, i) => setTimeout(() => setSlot(i, n), RM ? 0 : i * 90));
+  await sleep(700);
+  $("slots").classList.add("win");
+  $("msg").textContent = "🍀 행운이 가득! " + last.join(" · ");
+  for (let i = 0; i < (RM ? 0 : 70); i++) setTimeout(() => addClover(true), i * 25);
+  const sb = $("slots").getBoundingClientRect();
+  sparkle(sb.left + sb.width / 2, sb.top + sb.height / 2, RM ? 10 : 70);
+  hist.unshift({ n:last, t:Date.now() }); hist.length = Math.min(hist.length, 20); saveHist(); renderHist();
+  record(last);
+  $("go").disabled = false; $("copy").disabled = false; $("go").textContent = "🍀 다시 뽑기"; busy = false;
+}
+$("go").onclick = draw;
+$("copy").onclick = () => {
+  const txt = "🍀 행운로또 번호: " + last.join(", ");
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(
+    () => $("msg").textContent = "복사했어요! " + last.join(" · "),
+    () => $("msg").textContent = txt);
+};
+renderHist(); loadHot();
+</script>
+</body>
+</html>
